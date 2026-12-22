@@ -1,0 +1,190 @@
+openapi: 3.0.3
+info:
+  title: Product API
+  description: Create, search, update and delete products.
+  version: 1.0.0
+servers:
+  - url: /
+tags:
+  - name: products
+  - name: system
+
+paths:
+  /products:
+    get:
+      tags: [products]
+      summary: List products
+      operationId: listProducts
+      parameters:
+        - name: keyword
+          in: query
+          description: Case-insensitive text to find in the name or description.
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: One page of matching products, ordered by id
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      tags: [products]
+      summary: Create a product
+      operationId: createProduct
+      requestBody: { $ref: "#/components/requestBodies/ProductInput" }
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64, minimum: 1 }
+        example: 1
+    get:
+      tags: [products]
+      summary: Get a product
+      operationId: getProduct
+      responses:
+        "200":
+          description: The product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    put:
+      tags: [products]
+      summary: Replace a product
+      operationId: updateProduct
+      requestBody: { $ref: "#/components/requestBodies/ProductInput" }
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      tags: [products]
+      summary: Delete a product
+      operationId: deleteProduct
+      responses:
+        "200":
+          description: Product deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example: { message: product deleted successfully }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /health:
+    get:
+      tags: [system]
+      summary: Liveness check
+      operationId: health
+      responses:
+        "200":
+          description: The API is running
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+              example: { message: ok }
+
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Maximum number of items to return.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Offset:
+      name: offset
+      in: query
+      description: Number of items to skip.
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  requestBodies:
+    ProductInput:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ProductInput" }
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Message" }
+          example: { message: name is required }
+    NotFound:
+      description: Product not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Message" }
+          example: { message: product not found }
+    InternalError:
+      description: Unexpected error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Message" }
+          example: { message: internal server error }
+
+  schemas:
+    ProductInput:
+      type: object
+      required: [name, price, quantity]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 255, example: Desk Lamp }
+        description: { type: string, example: Warm LED }
+        price:
+          type: number
+          format: double
+          description: Greater than 0, at most 2 decimal places.
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 9999999999.99
+          example: 19.99
+        quantity: { type: integer, format: int32, minimum: 0, example: 5 }
+    Product:
+      type: object
+      required: [id, name, description, price, quantity, created_at, updated_at]
+      properties:
+        id: { type: integer, format: int64, example: 1 }
+        name: { type: string, example: Desk Lamp }
+        description: { type: string, example: Warm LED }
+        price: { type: number, format: double, example: 19.99 }
+        quantity: { type: integer, format: int32, example: 5 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ProductPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Product" }
+        total: { type: integer, format: int64, description: Matches across all pages., example: 1 }
+        limit: { type: integer, example: 20 }
+        offset: { type: integer, example: 0 }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
